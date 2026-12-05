@@ -1,6 +1,6 @@
 # Plan 1: the Orca agent image
 
-**Status: proposed (2026-12-05).** The first plan of `angband-orca`. It follows Angband Synth's
+**Status: decided (2026-12-05): every proposal accepted.** The first plan of `angband-orca`. It follows Angband Synth's
 [phase 7 plan](https://github.com/cheleb/angband-synth/blob/master/plans/phase-7-next.md): Angband stays generic,
 and Orca is an agent image that follows the
 [agent image contract](https://github.com/cheleb/angband-synth/blob/master/docs/guide/10-agent-images.md).

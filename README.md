@@ -6,9 +6,10 @@ An [Angband Synth](https://github.com/cheleb/angband-synth) agent image with [Or
 
 **Status:** plan 1 done (2026-12-07, [`plans/01-orca-image.md`](plans/01-orca-image.md)): the image builds for
 amd64 and arm64 and passes its smoke tests offline in CI. On Angband (OrbStack), Orca's flows open PRs, one at a
-time or several at once in worktrees, reaching only Anthropic and GitHub. Angband's 7f stage 2
-([its plan](https://github.com/cheleb/angband-synth/blob/master/plans/phase-7f-stage-2.md)) adds `sbt` and `cs`, and
-builds that download their dependencies through Angband's artifact cache.
+time or several at once in worktrees, reaching only Anthropic and GitHub. Angband's 7f stage 2 (done 2026-12-07,
+[its plan](https://github.com/cheleb/angband-synth/blob/master/plans/phase-7f-stage-2.md)) added `sbt` and `cs`,
+builds that download their dependencies through Angband's artifact cache, and flows that run the project's tests as a
+gate.
 
 ## The image
 
@@ -121,8 +122,10 @@ Or, when the agent is done with: `angband down <agent>` removes the workspace wi
 ## Network
 
 Orca, its built-in flows and their Scala compiler come from the image's repository: a built-in flow on a repository
-without dependencies downloads nothing, and angband-authz sees only `api.anthropic.com`, `github.com` and
-`api.github.com`.
+without dependencies downloads no artifact. It still makes one lookup: coursier asks Maven Central for Scala's latest
+version (`scala3-library_3`'s `maven-metadata.xml`), at most once a day per `HOME`, and Angband's cache serves it.
+The same check for Orca's own modules is turned off (`--suppress-outdated-dependency-warning`). Otherwise
+angband-authz sees only `api.anthropic.com`, `github.com` and `api.github.com`.
 
 **A project's build** (`sbt test`, `scala-cli`, `cs fetch`, `./mvnw`) downloads its dependencies from Maven Central,
 through the gateway: angband-authz checks the agent's grant, and angband-cache serves what any agent downloaded before,

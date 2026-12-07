@@ -28,6 +28,7 @@ What building the Orca image taught, in the style of Angband's `docs/learnings.m
 - **Offline, a trust test proves nothing.** With no network, the name lookup fails before TLS starts, so that check needs the network (`make trust`), apart from the offline smoke tests.
 - **`--quiet` hides scala-cli's resolution errors.** A failed download printed nothing at all with it.
 - **An sbt 2 runner builds sbt 1 projects.** The runner script reads the project's `project/build.properties` and downloads that version on first use: an sbt 1.11 project built and tested with the 2.1 runner. A small project with cats and munit left 248 MB in `HOME`.
+- **"Downloads nothing" isn't "connects nowhere".** With everything in the image's repository, scala-cli still asked Maven Central for `maven-metadata.xml`: to warn about newer versions of the pinned `orca` and `orca-shell` (turned off with `--suppress-outdated-dependency-warning`), and for Scala's latest version (`scala3-library_3`), which stays. coursier keeps that answer 24 hours per `HOME`; on Angband the cache serves it.
 
 ## Flows that run the tests
 

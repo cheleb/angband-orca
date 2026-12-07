@@ -4,5 +4,13 @@
 # Orca released. Its scala-cli build metadata goes under HOME, as with Orca's shim.
 ws="${XDG_CACHE_HOME:-$HOME/.cache}/orca/shell/workspace"
 mkdir -p "$ws"
+# angband-orca's flows (quick_tested.sc, implement_tested.sc), by name: linked into Orca's global flows directory,
+# so they follow the image. A file of the same name the user put there is left alone.
+flows="${XDG_CONFIG_HOME:-$HOME/.config}/orca/flows"
+mkdir -p "$flows"
+for f in /usr/share/angband-orca/flows/*.sc; do
+  t="$flows/$(basename "$f")"
+  if [ -L "$t" ] || [ ! -e "$t" ]; then ln -sfn "$f" "$t"; fi
+done
 exec scala-cli run --workspace "$ws" --quiet --verbose \
   --dep "org.virtuslab::orca-shell:${ORCA_VERSION:?}" --main-class orca.shell.Main -- "$@"

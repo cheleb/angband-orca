@@ -67,6 +67,38 @@ cost. Use `exec -T` to pipe a prompt (`… -- orca run review.sc < diff`).
 **`.orca/settings.properties`:** a repository's first run writes it, from the stack Orca detects (format, lint and
 test commands), and commits it with the PR. Review it: it's the repository's own settings, which later runs read.
 
+## Flows that run the tests: `quick_tested`, `implement_tested`
+
+**Orca 0.2.1's built-in flows never run a project's tests.** Their review loop runs the `format` and `lint`
+commands of `.orca/settings.properties`; the `test` command is only a hint in a prompt (`reproduceBug`). The coding
+agent may run the tests on its own, but nothing requires it.
+
+The image adds two flows that do, by name:
+
+```sh
+angband exec <agent> -- orca run quick_tested "<task>"        # quick.sc, with the tests as a gate
+angband exec <agent> -- orca run implement_tested "<task>"    # implement.sc, the same, for each task and at the end
+```
+
+- **The tests run before the review**, so the reviewers see code whose tests pass, **and after it**, since its fixes
+  change the code. `implement_tested` also runs them after each task, before the next one builds on it.
+- **On a failure,** the coding agent gets the output and fixes the cause, at most 3 times. Each test run and each fix
+  turn is its own stage ("Tests", "Fix tests"), committed like Orca's own. The agent may change a test only if it
+  contradicts the task. If it changes nothing, it has declined, and the loop stops at once.
+- **The PR opens only if the tests pass.** Otherwise the flow stops: the first line says how many test commands fail and,
+  if the agent declined, why. The whole output and answer are in the run's trace.
+- **A repository without a `test` command** is refused before any work: add it to `.orca/settings.properties`
+  (`test = sbt test`).
+
+The flows are in `/usr/share/angband-orca/flows`, with their shared code in `/usr/share/angband-orca/lib`. They're
+compiled when the image is built, so they download nothing. The `orca` wrapper links them into Orca's global flows
+directory (`~/.config/orca/flows`, in `HOME`), which is how Orca finds them by name; a file of the same name you put
+there yourself is left alone.
+
+**A known Orca 0.2.1 message after any failed run:** "This flow pins an orca version incompatible with the shell". It's
+wrong. After a failure, Orca's shell checks the flow with `scala-cli compile … --java-prop …`, and `compile` doesn't
+accept `--java-prop`: the check fails for every flow, built-in ones included.
+
 ## Several tasks at once: worktrees
 
 `orca run --worktree` runs a flow in a second checkout, `.orca/worktrees/<key>`, on its own branch; the main checkout

@@ -28,3 +28,14 @@ What building the Orca image taught, in the style of Angband's `docs/learnings.m
 - **Offline, a trust test proves nothing.** With no network, the name lookup fails before TLS starts, so that check needs the network (`make trust`), apart from the offline smoke tests.
 - **`--quiet` hides scala-cli's resolution errors.** A failed download printed nothing at all with it.
 - **An sbt 2 runner builds sbt 1 projects.** The runner script reads the project's `project/build.properties` and downloads that version on first use: an sbt 1.11 project built and tested with the 2.1 runner. A small project with cats and munit left 248 MB in `HOME`.
+
+## Flows that run the tests
+
+- **Orca's settings name a `test` command its flows never run.** `reviewAndFixLoop` and `reviewThenFix` read `format` and `lint` only. `test` is a hint in `reproduceBug`'s prompt, and its design record says so: it's "exposed for flows to use in their own verification stages". A test run in a PR's log may be the coding agent's own choice, not a gate: check Orca's trace (`orca.proc - exec`) for what Orca itself ran.
+- **Putting the tests in `lint` works, but bends the gate.** Orca intends lint to be cheap, and its output goes through an LLM summary. A flow of our own that runs `stackSettings.test` keeps each setting meaning what it says.
+- **A flow has no public way to report a step** (`ctx.emit` is private to Orca), but stages are shown and committed. A stage per test run and per fix turn makes the gate visible in the log and in git.
+- **An agent told when it may change a test will decline otherwise, and say so.** Given a deliberately wrong test unrelated to its task, the agent changed nothing and explained why, naming the commit that broke it. Asking again only repeated that: six identical turns. A fix turn that changes nothing (HEAD and the work tree outside `.orca/`) now ends the loop.
+- **Orca's terminal shows only the first line of a failure.** The rest is in the run's trace. The first line has to say why.
+- **Orca's "incompatible version" question after a failure is a false alarm in 0.2.1.** Its compile check passes `--java-prop` to `scala-cli compile`, which refuses it, so every failed flow gets it, built-in ones included.
+- **`COPY --chmod` on a directory sets the directory's mode too.** With 644 it can't be entered: copy directories without it.
+- **A `-` in a script's name makes a Scala warning** (`quick$minustested_sc`): scala-cli turns the file name into an object name. The flows use `_`.

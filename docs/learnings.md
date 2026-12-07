@@ -19,3 +19,12 @@ What building the Orca image taught, in the style of Angband's `docs/learnings.m
 - **The control showed something other than planned.** Decision 5 expected the online run to try Maven Central and be refused. By the time of the run, Angband's gateway served Maven Central through its artifact cache (7f): the online download, once trusted, worked and was cached. The proof that the image connects nowhere is the offline run: a missing library fails at once, with no request in angband-authz's log.
 - **Orca commits its settings file.** A repository's first run writes `.orca/settings.properties` and commits it with the change, so the first PR has one file more than asked for.
 - **Worktrees need nothing from Angband.** They live under the workspace (`.orca/worktrees/`), use the same `.git`, the same injected token and the same proxy: two flows at once in one agent each opened their PR.
+
+## Angband's 7f stage 2: builds through the cache
+
+- **A coursier cache is a Maven repository.** Its `https/repo1.maven.org/maven2/` is laid out like the server, so the image's read-only cache works as a `file:` repository listed first in `COURSIER_REPOSITORIES`. Orca and every built-in flow resolve from it with no network, and coursier reads it in place: nothing is copied into `HOME`'s cache. Without that variable, the same run with no network fails.
+- **Native launchers trust the CAs built into them.** A GraalVM native binary carries the JDK's CAs from its build, so an empty Java trust store in the image changes nothing for it, and a public download works with no option at all. That hides a missing option on a laptop; behind Angband's gateway, it fails. The test is the reverse: given a trust store with no CA, a launcher that took it fails on the certificate.
+- **Each native launcher takes Java options its own way.** scala-cli takes `-D…` before its command; cs takes `-J-D…` there, and prints its usage for a bare `-D`. Each was checked against a trust store with no CA.
+- **Offline, a trust test proves nothing.** With no network, the name lookup fails before TLS starts, so that check needs the network (`make trust`), apart from the offline smoke tests.
+- **`--quiet` hides scala-cli's resolution errors.** A failed download printed nothing at all with it.
+- **An sbt 2 runner builds sbt 1 projects.** The runner script reads the project's `project/build.properties` and downloads that version on first use: an sbt 1.11 project built and tested with the 2.1 runner. A small project with cats and munit left 248 MB in `HOME`.

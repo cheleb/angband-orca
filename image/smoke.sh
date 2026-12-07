@@ -15,14 +15,24 @@ check() { name=$1; shift; if "$@" >/tmp/smoke.out 2>&1; then ok "$name"; else ko
 n=$(keytool -list -cacerts -storepass changeit 2>/dev/null | grep -c trustedCertEntry)
 [ "$n" = 0 ] && ok "an empty Java trust store" || ko "the Java trust store holds $n CAs"
 [ "$(getent passwd 10001 | cut -d: -f6)" = /workspace/home ] && ok "home /workspace/home" || ko "home $(getent passwd 10001)"
-for t in sh mkdir sleep git gh claude rg java scala-cli orca; do command -v "$t" >/dev/null || ko "missing $t"; done
+for t in sh mkdir sleep git gh claude rg java scala-cli cs sbt orca; do command -v "$t" >/dev/null || ko "missing $t"; done
 [ -x /usr/bin/kill ] && ok "/usr/bin/kill (Orca interrupts its agents with it)" || ko "no /usr/bin/kill"
 check "git --version" git --version
 check "gh --version" gh --version
 check "claude --version" claude --version
+check "cs version" cs version
+check "sbt --script-version" sbt --script-version
+[ "$COURSIER_REPOSITORIES" = "file:///opt/orca/coursier/https/repo1.maven.org/maven2|central" ] \
+  && ok "COURSIER_REPOSITORIES: the image's repository, then Maven Central" || ko "COURSIER_REPOSITORIES=$COURSIER_REPOSITORIES"
+# The native launchers' wrappers pass JAVA_TOOL_OPTIONS's -D options on, and nothing else.
+props=$(JAVA_TOOL_OPTIONS='-Xmx1g -Da=1 -Db=x' sh -c '. /usr/local/lib/orca-trust-props; echo $props')
+[ "$props" = "-Da=1 -Db=x" ] && ok "trust-props keeps the -D options" || ko "trust-props: '$props'"
 [ "$(orca --version 2>/dev/null)" = "$ORCA_VERSION" ] && ok "orca --version: $ORCA_VERSION" || ko "orca --version: $(orca --version 2>&1 | tail -2)"
 for f in /usr/share/orca/builtin-flows/*.sc; do
-  check "compile $(basename "$f"), offline" scala-cli compile --quiet --verbose --workspace /tmp/ws --dep "org.virtuslab::orca:$ORCA_VERSION" "$f"
+  check "compile $(basename "$f"), no network" scala-cli compile --quiet --verbose --workspace /tmp/ws --dep "org.virtuslab::orca:$ORCA_VERSION" "$f"
 done
+# Orca and its flows came from the image's repository: nothing downloaded, nothing copied into coursier's cache.
+n=$(find "$HOME/.cache/coursier" -name '*.jar' 2>/dev/null | wc -l)
+[ "$n" -eq 0 ] && ok "no jar in HOME's coursier cache" || ko "$n jars in HOME's coursier cache"
 # Nothing written outside HOME and /tmp (the root filesystem is read-only anyway when run as above).
 exit $fail

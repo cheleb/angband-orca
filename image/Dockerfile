@@ -24,12 +24,13 @@ ARG ORCA_VERSION=0.2.1
 
 # The contract layer, as Angband's images/agent, except the user's home: /workspace/home, Angband's HOME for agents
 # (the workspace volume). scala-cli (a native binary) and the JVM take the home from /etc/passwd, not from $HOME.
-# The rest: gh from GitHub's apt repository (its key kept in the repo,
+# procps for /usr/bin/kill: Orca interrupts its agent CLIs with `kill -INT <pid>` when a turn settles, a program the
+# JVM starts (a shell's builtin doesn't count). The rest: gh from GitHub's apt repository (its key kept in the repo,
 # fingerprint 7F38BBB59D064DBCB3D84D725612B36462313325), user 10001, the contract file.
 COPY github-cli.asc /etc/apt/keyrings/github-cli.asc
 RUN set -eu; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates curl git ripgrep; \
+    apt-get install -y --no-install-recommends ca-certificates curl git ripgrep procps; \
     echo "deb [signed-by=/etc/apt/keyrings/github-cli.asc] https://cli.github.com/packages stable main" \
       > /etc/apt/sources.list.d/github-cli.list; \
     apt-get update; \

@@ -76,6 +76,10 @@ RUN set -eu; \
 COPY --from=claude-build /usr/local/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe /usr/local/bin/claude
 COPY --chmod=755 scala-cli cs orca /usr/local/bin/
 COPY --chmod=644 trust-props /usr/local/lib/orca-trust-props
+# angband-orca's own flows (the built-in ones with the tests as a gate) and their shared code. The orca wrapper links
+# the flows into Orca's global flows directory, in HOME, so they run by name.
+COPY flows/ /usr/share/angband-orca/flows/
+COPY lib/ /usr/share/angband-orca/lib/
 LABEL io.angband.contract="1"
 # COURSIER_REPOSITORIES: the image's repository (below), then Maven Central. coursier's cache is its default, in HOME
 # (writable); a file: repository is read in place, never copied there.
@@ -96,7 +100,7 @@ RUN set -eu; \
     jar=$(find "$COURSIER_CACHE" -name "orca-shell_3-${ORCA_VERSION}.jar"); \
     mkdir -p /usr/share/orca && cd /usr/share/orca && "$JAVA_HOME/bin/jar" xf "$jar" orca/shell/flows; \
     mv orca/shell/flows builtin-flows && rm -rf orca && cd /tmp/warm; \
-    for f in /usr/share/orca/builtin-flows/*.sc; do \
+    for f in /usr/share/orca/builtin-flows/*.sc /usr/share/angband-orca/flows/*.sc; do \
       /opt/scala-cli/scala-cli compile --server=false --jvm system --quiet --verbose --workspace /tmp/warm/ws \
         --dep "org.virtuslab::orca:${ORCA_VERSION}" "$f"; \
     done; \

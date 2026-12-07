@@ -28,8 +28,12 @@ check "sbt --script-version" sbt --script-version
 props=$(JAVA_TOOL_OPTIONS='-Xmx1g -Da=1 -Db=x' sh -c '. /usr/local/lib/orca-trust-props; echo $props')
 [ "$props" = "-Da=1 -Db=x" ] && ok "trust-props keeps the -D options" || ko "trust-props: '$props'"
 [ "$(orca --version 2>/dev/null)" = "$ORCA_VERSION" ] && ok "orca --version: $ORCA_VERSION" || ko "orca --version: $(orca --version 2>&1 | tail -2)"
-for f in /usr/share/orca/builtin-flows/*.sc; do
+for f in /usr/share/orca/builtin-flows/*.sc /usr/share/angband-orca/flows/*.sc; do
   check "compile $(basename "$f"), no network" scala-cli compile --quiet --verbose --workspace /tmp/ws --dep "org.virtuslab::orca:$ORCA_VERSION" "$f"
+done
+# angband-orca's flows run by name: the orca wrapper linked them into Orca's global flows directory.
+for n in quick_tested implement_tested; do
+  orca view "$n" 2>/dev/null | grep -q "TestGate" && ok "orca resolves $n by name" || ko "orca view $n: $(orca view "$n" 2>&1 | tail -2 | tr '\n' ' ')"
 done
 # Orca and its flows came from the image's repository: nothing downloaded, nothing copied into coursier's cache.
 n=$(find "$HOME/.cache/coursier" -name '*.jar' 2>/dev/null | wc -l)

@@ -97,10 +97,31 @@ a long-lived agent.
   every flow fail to resolve offline.
 - **Size:** 1.22 GB (the JDK, `claude`, two Scala compilers: the shell's 3.10.1 and the flows' 3.9.0).
 
+**Step 2 (2026-12-07):** the `orca` profile in Angband's OrbStack values (angband-synth#50), with `repo-rw`'s grant.
+
+**Step 3 (2026-12-07), on OrbStack, the flow `quick.sc` on `AngbandSpike/angband-spike`:**
+- **`angband check` passes** every rule, `trust: java` included.
+- **Run 1 failed on its first agent turn:** Orca interrupts the agent CLI with `kill -INT` from the JVM, and the image
+  had only the shell's builtin. Fixed by `procps` (#3), with a smoke check (15 checks now).
+- **Run 2 pushed its branch but couldn't open the PR:** the App token had `contents: write` only. The App, its
+  installation and Angband's catalog gained `pull_requests: write` (angband-synth#54 documents the steps, #55 the
+  catalog).
+- **Run 3 opened its PR,** and so did a `--worktree` run, then two `--worktree` runs at once: four PRs (115–118). Each
+  run cost about $0.28 (`claude` Opus to code, Opus and Haiku to review).
+- **Decision 5:** angband-authz saw only `api.anthropic.com`, `github.com` and `api.github.com` in every run, with 0
+  denies. **The control differed from the plan:** Angband's gateway now serves Maven Central through its artifact
+  cache (7f), so an online download isn't refused. Instead, offline, a library missing from the image fails at once with
+  no request; online, the native `scala-cli` fails TLS (it ignores `JAVA_TOOL_OPTIONS`) until the trust store is passed
+  on its command line, and then downloads through the cache. That's for 7f stage 2, not this image.
+- **Decision 7's limit stands:** worktrees share `.git` and its hooks.
+
+**Step 4 (2026-12-07):** the README (running it on Angband, worktrees and their limit, cleanup, the network) and the
+lessons.
+
 ## Done when
 
-- [ ] The image builds for amd64 and arm64; the offline smoke tests pass in CI. (Locally on arm64: step 1.)
-- [ ] `angband check` passes on an agent running it.
-- [ ] A flow run through `angband exec` opens a PR on a test repository, with 0 denies, and the JVM connects nowhere
-      (decision 5, with its control).
-- [ ] Two tasks run at once in one agent with `--worktree`.
+- [x] The image builds for amd64 and arm64; the offline smoke tests pass in CI.
+- [x] `angband check` passes on an agent running it.
+- [x] A flow run through `angband exec` opens a PR on a test repository, with 0 denies, and the JVM connects nowhere
+      (decision 5, with its control: see step 3).
+- [x] Two tasks run at once in one agent with `--worktree`.

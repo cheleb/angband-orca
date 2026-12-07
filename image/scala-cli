@@ -3,13 +3,15 @@
 # (trust-props). Orca's shell starts `scala-cli run <flow>` for every flow, so the options are added here, on every
 # call that builds. Online: COURSIER_REPOSITORIES lists the image's own repository first, so Orca and its built-in
 # flows resolve from it with no download; anything else comes from Maven Central, through Angband's cache.
+# --suppress-outdated-dependency-warning: no "a newer version is available" check, which fetches each dependency's
+# maven-metadata.xml from Maven Central. The image pins its versions; the warning would say nothing useful.
 real=/opt/scala-cli/scala-cli
 . /usr/local/lib/orca-trust-props
 case "${1:-}" in
   run|compile|test|package|repl|console|doc|fix|export|setup-ide)
     sub=$1; shift
     # shellcheck disable=SC2086 # $props: one word per option
-    exec "$real" $props "$sub" --jvm system --server=false "$@" ;;
+    exec "$real" $props "$sub" --jvm system --server=false --suppress-outdated-dependency-warning "$@" ;;
 esac
 # shellcheck disable=SC2086
 exec "$real" $props "$@"

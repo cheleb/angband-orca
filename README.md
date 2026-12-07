@@ -6,13 +6,16 @@ An [Angband Synth](https://github.com/cheleb/angband-synth) agent image with [Or
 
 **Status:** plan 1 done (2026-12-07, [`plans/01-orca-image.md`](plans/01-orca-image.md)): the image builds for
 amd64 and arm64 and passes its smoke tests offline in CI. On Angband (OrbStack), Orca's flows open PRs, one at a
-time or several at once in worktrees, reaching only Anthropic and GitHub.
+time or several at once in worktrees, reaching only Anthropic and GitHub. Angband's 7f stage 2
+([its plan](https://github.com/cheleb/angband-synth/blob/master/plans/phase-7f-stage-2.md)) adds `sbt` and `cs`, and
+builds that download their dependencies through Angband's artifact cache.
 
 ## The image
 
 ```sh
 make image    # angband/orca:dev, for this machine's architecture
 make smoke    # the smoke tests: no network, a read-only root, a fresh HOME, user 10001
+make trust    # the native launchers take their trust store from JAVA_TOOL_OPTIONS (needs the network)
 ```
 
 | What | How |
@@ -22,14 +25,19 @@ make smoke    # the smoke tests: no network, a read-only root, a fresh HOME, use
 | Trust | no system CA bundle and an **empty Java trust store**. Angband's pods name the CA through the environment: `SSL_CERT_FILE` and the rest, and for Java, `JAVA_TOOL_OPTIONS` naming `/etc/angband/ca.p12` |
 | Home | `/workspace/home` in `/etc/passwd` too: scala-cli (a native binary) and the JVM take the home from there, not from `$HOME` |
 | Orca | `orca-shell` at a pinned version (`ORCA_VERSION`). `/usr/local/bin/orca` runs it with `scala-cli`, as Orca's own shim does, but never `latest.release` |
-| Offline | everything Orca and its built-in flows need is resolved at build time into `COURSIER_CACHE=/opt/orca/coursier` (read-only at run time). `/usr/local/bin/scala-cli` adds `--offline --jvm system --server=false` to every build, including the `scala-cli run <flow>` Orca's shell starts for each flow |
+| Build tools | `scala-cli`, `sbt` (its runner script; each project's `project/build.properties` picks the sbt version, downloaded on first use) and `cs` (coursier's CLI). Maven through a project's own `mvnw`. No Gradle: its wrapper and plugins come from hosts Angband doesn't cache |
+| The image's repository | everything Orca and its built-in flows need is resolved at build time into `/opt/orca/coursier`, read-only at run time. `COURSIER_REPOSITORIES` lists it (`file:`) before Maven Central, so they resolve from it with no download. coursier's cache is its default, in `HOME`: a `file:` repository is read in place, never copied there |
+| Native launchers | `scala-cli` and `cs` are GraalVM native binaries: they ignore `JAVA_TOOL_OPTIONS` and trust the CAs built into them. Their wrappers in `/usr/local/bin` pass its `-D` options on (`/usr/local/lib/orca-trust-props`), as `-D…` for scala-cli and `-J-D…` for cs. `sbt` starts a JVM, which reads the variable itself |
+| scala-cli's wrapper | also adds `--jvm system --server=false` to every build, including the `scala-cli run <flow>` Orca's shell starts for each flow |
 
-**A flow of your own** that pins another Scala version, or adds a dependency, fails to resolve: nothing is downloaded
-at run time. Use the built-in flows' Scala version (`/usr/share/orca/builtin-flows/*.sc`), or build an image on this
-one that resolves the extra dependencies.
+**A flow of your own** may pin another Scala version or add dependencies: what isn't in the image's repository is
+downloaded from Maven Central, through Angband's gateway and cache.
 
-**Versions** are `ARG`s in `image/Dockerfile`, bumped by Renovate. scala-cli's launchers are checked against
-GitHub's SHA-256 digests, which a version bump must update too.
+**Disk:** a Scala build fills `HOME` with several hundred MB (coursier's cache, sbt's boot and its own cache):
+248 MB for a small sbt project with cats and munit. Angband's `orca` profile gives the workspace 10 Gi.
+
+**Versions** are `ARG`s in `image/Dockerfile`, bumped by Renovate. The scala-cli, cs and sbt downloads are checked
+against GitHub's SHA-256 digests, which a version bump must update too.
 
 ## Running it on Angband
 
@@ -80,12 +88,11 @@ Or, when the agent is done with: `angband down <agent>` removes the workspace wi
 
 ## Network
 
-The image downloads nothing at run time: Orca, its built-in flows and their Scala compiler are in the image, and
-`scala-cli` runs `--offline`. During a flow, angband-authz sees only `api.anthropic.com`, `github.com` and
+Orca, its built-in flows and their Scala compiler come from the image's repository: a built-in flow on a repository
+without dependencies downloads nothing, and angband-authz sees only `api.anthropic.com`, `github.com` and
 `api.github.com`.
 
-**A flow that needs a library not in the image** fails ("not found" in `/opt/orca/coursier`), without trying the
-network. Downloading through Angband's artifact cache is its plan 7f stage 2. One thing to know for it: the native
-`scala-cli` ignores `JAVA_TOOL_OPTIONS`, so the wrapper will have to pass Angband's trust store itself
-(`-Djavax.net.ssl.trustStore=/etc/angband/ca.p12 -Djavax.net.ssl.trustStoreType=PKCS12`). Passed by hand, the download
-works and goes through the cache.
+**A project's build** (`sbt test`, `scala-cli`, `cs fetch`, `./mvnw`) downloads its dependencies from Maven Central,
+through the gateway: angband-authz checks the agent's grant, and angband-cache serves what any agent downloaded before,
+fetching the rest once for the cluster. The `orca` profile's grant lists the cached hosts (`repo1.maven.org`,
+`repo.maven.apache.org`, `repo.scala-sbt.org`).

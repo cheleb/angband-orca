@@ -1,0 +1,11 @@
+# Sourced by the wrappers of native launchers (scala-cli, cs): the -D options of JAVA_TOOL_OPTIONS, in $props. A JVM
+# reads that variable itself; these GraalVM native binaries don't, and trust the CAs built into them instead, never
+# the one Angband mounts. Angband names its trust store there, so the image writes no path of its own (Angband's 7f
+# stage 2, decision 4). Each launcher takes them its own way: scala-cli as `-D…` before its command, cs as `-J-D…`.
+# A value with a space in it isn't supported.
+props=
+set -f
+for o in ${JAVA_TOOL_OPTIONS:-}; do
+  case $o in -D*) props="$props $o" ;; esac
+done
+set +f

@@ -1,0 +1,10 @@
+#!/bin/sh
+# coursier's CLI, trusting what JAVA_TOOL_OPTIONS says (trust-props: here as -J-D…, before the command). Its cache is
+# coursier's default, in HOME.
+. /usr/local/lib/orca-trust-props
+set -f
+j=
+for o in $props; do j="$j -J$o"; done
+set +f
+# shellcheck disable=SC2086 # $j: one word per option
+exec /opt/coursier/cs $j "$@"

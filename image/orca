@@ -1,5 +1,5 @@
 #!/bin/sh
-# orca: the pinned orca-shell, run by scala-cli (offline, the image's JDK: /usr/local/bin/scala-cli). Orca's own
+# orca: the pinned orca-shell, run by scala-cli (the image's JDK and repository: /usr/local/bin/scala-cli). Orca's own
 # install.sh does the same with `latest.release`; here the version is the image's, so a run never changes because
 # Orca released. Its scala-cli build metadata goes under HOME, as with Orca's shim.
 ws="${XDG_CACHE_HOME:-$HOME/.cache}/orca/shell/workspace"

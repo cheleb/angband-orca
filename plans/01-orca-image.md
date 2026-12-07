@@ -76,9 +76,30 @@ a long-lived agent.
 4. **Docs:** the README (how to build, the profile, how to run a flow, worktrees and their limit, cleanup), and the
    lessons, in the style of Angband's `docs/learnings.md`.
 
+## As built
+
+**Step 1 (2026-12-07):**
+- **The JVM's trust comes from Angband** (angband-synth#49): trust-manager writes the agents' CA as PKCS12 too
+  (`/etc/angband/ca.p12`), and agent pods set `JAVA_TOOL_OPTIONS` naming it. Decision 3's empty trust store stays: a
+  JVM that loses the variable fails closed. No start-up hook was needed.
+- **The user's home is `/workspace/home` in `/etc/passwd`.** scala-cli, a native binary, and the JVM's `user.home`
+  ignore `$HOME`: with `/home/agent` (read-only at run time) scala-cli failed at once.
+- **The read-only cache works as is.** No lock file is written next to it: offline, with a read-only root, a fresh
+  HOME and user 10001, Orca starts and every built-in flow compiles. scala-cli unpacks a few hundred KB of its own
+  under HOME.
+- **`scala-cli` on `PATH` is a wrapper too**, not only `orca`: Orca's shell starts `scala-cli run <flow>` (and
+  `scala-cli compile` for its fallback probe) for every flow. The wrapper adds `--power --offline
+  --suppress-experimental-feature-warning --jvm system --server=false`. `--offline` is a power-mode option, and
+  scala-cli refuses a settings directory it doesn't own with mode 700, so power mode can't come from a shared file.
+- **The warm-up uses Orca's own flows:** the built-in flows are extracted from the `orca-shell` jar and compiled, and
+  a script with one flow's `//> using` lines is run, so a new Orca version needs no edit here.
+- **The smoke tests** (`image/smoke.sh`, `make smoke`): 14 checks. The control: with an empty coursier cache, Orca and
+  every flow fail to resolve offline.
+- **Size:** 1.22 GB (the JDK, `claude`, two Scala compilers: the shell's 3.10.1 and the flows' 3.9.0).
+
 ## Done when
 
-- [ ] The image builds for amd64 and arm64; the offline smoke tests pass in CI.
+- [ ] The image builds for amd64 and arm64; the offline smoke tests pass in CI. (Locally on arm64: step 1.)
 - [ ] `angband check` passes on an agent running it.
 - [ ] A flow run through `angband exec` opens a PR on a test repository, with 0 denies, and the JVM connects nowhere
       (decision 5, with its control).

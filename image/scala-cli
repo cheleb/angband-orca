@@ -1,0 +1,11 @@
+#!/bin/sh
+# scala-cli, as the image runs it: offline (the image's cache only), on the image's JDK, with no build server. Orca's
+# shell starts `scala-cli run <flow>` for every flow, so the options are added here, on every call that builds.
+# --offline is a "power" option, and experimental: power mode on, its warning off.
+real=/opt/scala-cli/scala-cli
+case "${1:-}" in
+  run|compile|test|package|repl|console|doc|fix|export|setup-ide)
+    sub=$1; shift
+    exec "$real" --power "$sub" --offline --suppress-experimental-feature-warning --jvm system --server=false "$@" ;;
+esac
+exec "$real" "$@"

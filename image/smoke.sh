@@ -16,6 +16,7 @@ n=$(keytool -list -cacerts -storepass changeit 2>/dev/null | grep -c trustedCert
 [ "$n" = 0 ] && ok "an empty Java trust store" || ko "the Java trust store holds $n CAs"
 [ "$(getent passwd 10001 | cut -d: -f6)" = /workspace/home ] && ok "home /workspace/home" || ko "home $(getent passwd 10001)"
 for t in sh mkdir sleep git gh claude rg java scala-cli orca; do command -v "$t" >/dev/null || ko "missing $t"; done
+[ -x /usr/bin/kill ] && ok "/usr/bin/kill (Orca interrupts its agents with it)" || ko "no /usr/bin/kill"
 check "git --version" git --version
 check "gh --version" gh --version
 check "claude --version" claude --version

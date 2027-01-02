@@ -18,5 +18,8 @@ settings="${flows%/flows}/settings.properties"
 if [ -r /usr/share/angband/orca.properties ] && [ ! -e "$settings" ]; then
   cp /usr/share/angband/orca.properties "$settings"
 fi
-exec scala-cli run --workspace "$ws" --quiet --verbose \
+# A run's stages, as lines Angband can draw (orca-steps), unless someone is watching at a terminal.
+steps=
+if [ "${1:-}" = run ] && [ ! -t 2 ]; then steps=/usr/local/lib/orca-steps; fi
+exec $steps scala-cli run --workspace "$ws" --quiet --verbose \
   --dep "org.virtuslab::orca-shell:${ORCA_VERSION:?}" --main-class orca.shell.Main -- "$@"

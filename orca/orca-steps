@@ -1,0 +1,54 @@
+#!/bin/sh
+# orca-steps COMMAND...: runs it, and says on stderr which of Orca's stages start and end, one line each:
+#   ::angband-step {"at":"…","state":"running","path":[{"name":"Implement","n":1}]}
+# The state is running, done, failed or replayed; the path goes from the outermost stage in, and n is 2
+# the second time a stage of that name runs there. Angband's web UI draws them
+# (angband-synth, plans/workflows.md, step B). They come from Orca's event log (its ADR 0025), a public format; nothing
+# else in it, prompts included, is copied. The orca wrapper uses it only when stderr isn't a terminal.
+seen=$(mktemp -d) || exec "$@"
+
+# The complete lines each log has gained since the last call. `copy quiet` skips them: another run's, in the same clone.
+copy() {
+  for f in .orca/cache/runs/*/events.jsonl .orca/worktrees/*/.orca/cache/runs/*/events.jsonl; do
+    [ -f "$f" ] || continue
+    mark="$seen/$(echo "$f" | tr / _)"
+    from=$(cat "$mark" 2>/dev/null || echo 0)
+    to=$(wc -l < "$f")
+    [ "$to" -gt "$from" ] || continue
+    echo "$to" > "$mark"
+    [ "${1:-}" = quiet ] || sed -n "$((from + 1)),${to}p" "$f" | jq -Rr --unbuffered '
+      try (fromjson
+        | {StageStarted: "running", StageEnded: {Completed: "done", Failed: "failed", Replayed: "replayed"}[.outcome // ""]}[.type] as $state
+        | select($state)
+        | "::angband-step " + ({at, state: $state, path: [.stage[] | {name: .name[:200], n: (.occurrence + 1)}]} | tojson)
+      ) catch empty' >&2
+  done
+}
+copy quiet
+
+exec 3<&0
+# In the background, so that a signal reaches it. A shell makes such a command ignore SIGINT, and its children too, but
+# Orca interrupts its agents with it: back to the default.
+env --default-signal=INT,QUIT "$@" <&3 3<&- &
+command=$!
+trap 'kill -TERM "$command" 2>/dev/null' TERM INT HUP
+(
+  trap - TERM INT HUP
+  while :; do
+    last=; [ ! -e "$seen/over" ] || last=1
+    copy
+    [ -z "$last" ] && kill -0 $$ 2>/dev/null || break
+    sleep 1
+  done
+) 3<&- &
+copier=$!
+
+# A signal ends `wait` before the command: wait again.
+while :; do
+  wait "$command"; code=$?
+  kill -0 "$command" 2>/dev/null || break
+done
+: > "$seen/over"
+wait "$copier"
+rm -rf "$seen"
+exit "$code"

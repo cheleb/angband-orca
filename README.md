@@ -84,6 +84,16 @@ make images trust                        # the native launchers take their trust
 | Native launchers | `scala-cli` and `cs` are GraalVM native binaries: they ignore `JAVA_TOOL_OPTIONS` and trust the CAs built into them. Their wrappers in `/usr/local/bin` pass its `-D` options on (`/usr/local/lib/orca-trust-props`), as `-D…` for scala-cli and `-J-D…` for cs. `sbt` starts a JVM, which reads the variable itself |
 | scala-cli's wrapper | also adds `--jvm system --server=false` to every build, including the `scala-cli run <flow>` Orca's shell starts for each flow |
 
+**A run's stages, for Angband to draw:** when stderr isn't a terminal, as in a labelled run, `orca run` also writes a line there each
+time a stage starts or ends (`/usr/local/lib/orca-steps`), from Orca's [event log](https://github.com/VirtusLab/orca/blob/v0.2.3/adr/0025-run-event-log.md):
+
+```
+::angband-step {"at":"2027-01-02T19:30:39.9Z","state":"running","path":[{"name":"Implement","n":1},{"name":"Review","n":2}]}
+```
+
+`state` is `running`, `done`, `failed` or `replayed` (done by an earlier attempt). Nothing else of the log is copied, prompts included.
+Any flow has them, yours too. They are for display only: the agent runs as the same user, and could write such a line.
+
 **A flow of your own** may pin another Scala version or add dependencies: what isn't in the image's repository is
 downloaded from Maven Central, through Angband's gateway and cache.
 

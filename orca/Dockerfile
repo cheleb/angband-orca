@@ -58,6 +58,7 @@ RUN set -eu; \
     rm /tmp/sbt.tgz
 COPY --chmod=755 scala-cli cs orca /usr/local/bin/
 COPY --chmod=644 trust-props /usr/local/lib/orca-trust-props
+COPY --chmod=755 orca-steps /usr/local/lib/orca-steps
 # angband-orca's own flows (the built-in ones with the tests as a gate) and their shared code. The orca wrapper links
 # the flows into Orca's global flows directory, in HOME, so they run by name.
 COPY flows/ /usr/share/angband-orca/flows/

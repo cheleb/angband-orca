@@ -26,6 +26,50 @@ done
 for n in quick_tested implement_tested; do
   orca view "$n" 2>/dev/null | grep -q "TestGate" && ok "orca resolves $n by name" || ko "orca view $n: $(orca view "$n" 2>&1 | tail -2 | tr '\n' ' ')"
 done
+# A run's stages, as lines on stderr (orca-steps). First a made-up command, for what Orca may write; then Orca itself, below.
+steps() ( # steps COMMAND: what orca-steps adds around it, in a clone with an older run
+  d=$(mktemp -d) && cd "$d" && mkdir -p .orca/cache/runs/k && log=.orca/cache/runs/k/events.jsonl \
+    && echo '{"type":"StageStarted","at":"t0","stage":[{"name":"Older","occurrence":0}]}' > "$log" \
+    && export log && /usr/local/lib/orca-steps sh -c "$1" 2>&1 </dev/null
+)
+got=$(steps 'cat >> $log <<X
+{"type":"StageStarted","at":"t1","attempt":"a","stage":[{"name":"Implement","occurrence":0}]}
+{"type":"Turn","at":"t2","stage":[{"name":"Implement","occurrence":0}],"agent":"PRIVATE"}
+{"type":"StageEnded","at":"t3","stage":[{"name":"Plan","occurrence":0}],"outcome":"Replayed"}
+{"type":"StageEnded","at":"t4","stage":[{"name":"Implement","occurrence":0},{"name":"Review","occurrence":1}],"outcome":"Failed"}
+{"type":"StageEnded","at":"t5","stage":"odd","outcome":7}
+not json
+X
+printf "{\"type\":\"StageSta" >> $log; exit 7'; echo "exit $?")
+want='::angband-step {"at":"t1","state":"running","path":[{"name":"Implement","n":1}]}
+::angband-step {"at":"t3","state":"replayed","path":[{"name":"Plan","n":1}]}
+::angband-step {"at":"t4","state":"failed","path":[{"name":"Implement","n":1},{"name":"Review","n":2}]}
+exit 7'
+[ "$got" = "$want" ] && ok "orca-steps: this run's stages only, and the command's exit code" || ko "orca-steps: $got"
+# Bit 2 of SigIgn is SIGINT: ignored, Orca couldn't interrupt its agents.
+got=$(steps 'grep SigIgn /proc/self/status')
+case "$got" in SigIgn:*[014589cd]) ok "orca-steps: the command can be interrupted" ;; *) ko "orca-steps: $got" ;; esac
+got=$(steps 'trap "echo told; exit 3" TERM; kill -TERM $PPID; sleep 5 & wait'; echo "exit $?")
+[ "$got" = "told
+exit 3" ] && ok "orca-steps: a SIGTERM reaches the command" || ko "orca-steps, SIGTERM: $got"
+# Orca's own stages, with a flow that needs no agent.
+got=$(r=$(mktemp -d) && cd "$r" && git init -q && mkdir .orca && echo 'test = true' > .orca/settings.properties \
+  && { grep '^//> using' /usr/share/orca/builtin-flows/quick.sc; cat <<'X'
+import orca.{*, given}
+flow(OrcaArgs(args)):
+  stage("Outer"):
+    stage("Inner")(1)
+  stage("Broken"):
+    (throw new Exception("on purpose")): Int
+X
+} > steps.sc && git config user.name t && git config user.email t@t && git add -A && git commit -q -m t && timeout 300 orca run steps.sc "a task" 2>&1 </dev/null)
+short=$(echo "$got" | sed -n 's/^::angband-step {"at":"[^"]*Z","state":"\([a-z]*\)","path":\(.*\)}$/\1 \2/p')
+[ "$short" = 'running [{"name":"Outer","n":1}]
+running [{"name":"Outer","n":1},{"name":"Inner","n":1}]
+done [{"name":"Outer","n":1},{"name":"Inner","n":1}]
+done [{"name":"Outer","n":1}]
+running [{"name":"Broken","n":1}]
+failed [{"name":"Broken","n":1}]' ] && ok "Orca's stages, as it runs them" || ko "Orca's stages: $short; $(echo "$got" | tail -12)"
 # Orca's agent is the image's harness: a flow says which agents it uses before its first call, which fails here (no network).
 # Without a harness's settings, that's Orca's default, claude.
 agents() { # the agents a flow announces
